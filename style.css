@@ -3368,37 +3368,26 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     }
 }
 
-/* ===== SOMBRAS DO FLIPBOOK (estilo exemplo turn.js) — 2026-12-28 =====
-   O CSS original tinha as sombras fracas e escondidas: o gradiente da
-   lombada era de 6px a 10% e ficava sob o fundo opaco do .page-content,
-   e a sombra externa do livro era 10px marrom a 30%. Resultado: páginas
-   chapadas, sem profundidade. Este bloco restaura o efeito do exemplo
-   do turn.js por cima do conteúdo, sem mudar formato nem paginação. */
-
-/* Sombra externa do livro sobre a mesa/fundo */
+/* ===== SOMBRAS DO FLIPBOOK — idêntico ao exemplo bible do turn.js =====
+   Usa as imagens do próprio projeto (assets/pics/), como no exemplo:
+   - .shadow: sombra ao redor do livro;
+   - .page: sombra de cada página;
+   - páginas pares (esquerda) usam gradient-page-left.jpg encostada na
+     lombada (direita da página) e ímpares (direita) usam
+     gradient-page-right.jpg encostada na lombada (esquerda da página),
+     repetindo na vertical.
+   No exemplo as faixas são background da própria página; aqui o
+   .page-content tem fundo opaco (textura da página) e cobriria a faixa,
+   então ela vai num pseudo-elemento por cima, com mix-blend-mode
+   multiply: o branco da imagem não altera a textura e o cinza escurece
+   exatamente como no exemplo. */
 .ej-book .shadow {
-    box-shadow:
-        0 22px 50px rgba(0, 0, 0, 0.55),
-        0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: box-shadow 0.5s;
+    box-shadow: 0 0 10px #999;
 }
 
-/* Sombreamento da lombada (centro do livro) nas páginas internas:
-   página da direita (odd) escurece à esquerda; a da esquerda (even),
-   à direita — como as faixas gradient-page-left/right do turn.js. */
-#flipbook .ej-book .page.odd:not(.hard)::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 46px;
-    height: 100%;
-    background: linear-gradient(to right,
-        rgba(43, 26, 12, 0.34) 0%,
-        rgba(43, 26, 12, 0.20) 38%,
-        rgba(43, 26, 12, 0.07) 72%,
-        transparent 100%);
-    pointer-events: none;
-    z-index: 6;
+.ej-book .page {
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
 }
 
 #flipbook .ej-book .page.even:not(.hard)::after {
@@ -3406,51 +3395,29 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     position: absolute;
     right: 0;
     top: 0;
-    width: 46px;
+    width: 25px;
     height: 100%;
-    background: linear-gradient(to left,
-        rgba(43, 26, 12, 0.34) 0%,
-        rgba(43, 26, 12, 0.20) 38%,
-        rgba(43, 26, 12, 0.07) 72%,
-        transparent 100%);
+    background-image: url('assets/pics/gradient-page-left.jpg');
+    background-position: right top;
+    background-repeat: repeat-y;
+    mix-blend-mode: multiply;
     pointer-events: none;
     z-index: 6;
 }
 
-/* Sombra suave nas bordas externas das páginas internas */
-#flipbook .ej-book .page.odd:not(.hard)::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 20px;
-    height: 100%;
-    background: linear-gradient(to left,
-        rgba(43, 26, 12, 0.22) 0%,
-        transparent 100%);
-    pointer-events: none;
-    z-index: 6;
-}
-
-#flipbook .ej-book .page.even:not(.hard)::before {
+#flipbook .ej-book .page.odd:not(.hard)::before {
     content: "";
     position: absolute;
     left: 0;
     top: 0;
-    width: 20px;
+    width: 25px;
     height: 100%;
-    background: linear-gradient(to right,
-        rgba(43, 26, 12, 0.22) 0%,
-        transparent 100%);
+    background-image: url('assets/pics/gradient-page-right.jpg');
+    background-position: left top;
+    background-repeat: repeat-y;
+    mix-blend-mode: multiply;
     pointer-events: none;
     z-index: 6;
-}
-
-/* Sombreamento no topo e na base das páginas internas */
-.ej-book .own-size .page-content {
-    box-shadow:
-        inset 0 14px 18px -14px rgba(43, 26, 12, 0.45),
-        inset 0 -16px 20px -14px rgba(43, 26, 12, 0.45);
 }
 
 /* Faixas de profundidade (folhas empilhadas) acima do fundo da capa */
