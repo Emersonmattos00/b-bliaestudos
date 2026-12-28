@@ -3436,3 +3436,31 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .ej-book .depth {
     z-index: 3;
 }
+
+/* Capas com bordas arredondadas coerentes: raio só nos cantos
+   externos (lado oposto à lombada), recorte do conteúdo da capa
+   e sombra do livro acompanhando o mesmo raio. */
+.ej-book .hard {
+    overflow: hidden;
+}
+
+.ej-book .hard.odd {
+    border-radius: 0 14px 14px 0;
+}
+
+.ej-book .hard.even {
+    border-radius: 14px 0 0 14px;
+}
+
+.ej-book .shadow {
+    border-radius: 14px;
+}
+
+/* Folhas acompanham o raio da capa nos cantos externos */
+.ej-book .own-size.even {
+    border-radius: 10px 0 0 10px;
+}
+
+.ej-book .own-size.odd {
+    border-radius: 0 10px 10px 0;
+}
