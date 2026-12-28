@@ -3148,7 +3148,10 @@ main, .main-content, .page-content, .container {
 
         .ej-book .front-side .depth {
             left: 4px;
-            background-position: 0 0;
+            /* Linhas do depth encostadas na pagina, igual ao lado
+               direito: com 0 0 elas ficavam afastadas da pagina
+               enquanto a largura do depth ainda estava crescendo. */
+            background-position: right 0;
         }
 
         .ej-book .back-side .depth {
