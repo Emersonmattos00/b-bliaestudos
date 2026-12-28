@@ -3368,56 +3368,60 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     }
 }
 
-/* ===== SOMBRAS DO FLIPBOOK — idêntico ao exemplo bible do turn.js =====
-   Usa as imagens do próprio projeto (assets/pics/), como no exemplo:
-   - .shadow: sombra ao redor do livro;
-   - .page: sombra de cada página;
-   - páginas pares (esquerda) usam gradient-page-left.jpg encostada na
-     lombada (direita da página) e ímpares (direita) usam
-     gradient-page-right.jpg encostada na lombada (esquerda da página),
-     repetindo na vertical.
-   No exemplo as faixas são background da própria página; aqui o
-   .page-content tem fundo opaco (textura da página) e cobriria a faixa,
-   então ela vai num pseudo-elemento por cima, com mix-blend-mode
-   multiply: o branco da imagem não altera a textura e o cinza escurece
-   exatamente como no exemplo. */
+/* ===== EFEITOS DO FLIPBOOK — idêntico ao exemplo do turn.js =====
+   Reproduz o exemplo (bible/Steve Jobs) com as imagens do projeto:
+   folhas brancas, sombra ao redor do livro (.shadow), sombra de cada
+   página, faixas gradient-page-left/right.jpg encostadas na lombada
+   como background da própria página, profundidade (pages-depth.webp)
+   nas capas e livro sem seleção de texto, para o arrasto do canto
+   dobrar a folha com gradiente como no exemplo. */
+.ej-book {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
 .ej-book .shadow {
     transition: box-shadow 0.5s;
     box-shadow: 0 0 10px #999;
 }
 
 .ej-book .page {
+    background-color: white;
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
 }
 
-#flipbook .ej-book .page.even:not(.hard)::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 25px;
-    height: 100%;
+.ej-book .own-size {
+    background-color: white;
+    overflow: hidden;
+}
+
+/* Folha branca: sem a textura, o conteúdo fica sobre o branco da
+   página e a faixa da lombada aparece como no exemplo. */
+#flipbook .page-content {
+    background-image: none !important;
+    background-color: transparent !important;
+}
+
+.ej-book .even:not(.hard) {
     background-image: url('assets/pics/gradient-page-left.jpg');
     background-position: right top;
     background-repeat: repeat-y;
-    mix-blend-mode: multiply;
-    pointer-events: none;
-    z-index: 6;
 }
 
-#flipbook .ej-book .page.odd:not(.hard)::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 25px;
-    height: 100%;
+.ej-book .odd:not(.hard) {
     background-image: url('assets/pics/gradient-page-right.jpg');
     background-position: left top;
     background-repeat: repeat-y;
-    mix-blend-mode: multiply;
-    pointer-events: none;
-    z-index: 6;
+}
+
+/* A faixa antiga de 6px em pseudo-elemento sai: agora vale a imagem */
+#flipbook .page.odd::before,
+#flipbook .page.even::after {
+    content: none;
 }
 
 /* Faixas de profundidade (folhas empilhadas) acima do fundo da capa */

@@ -269,6 +269,7 @@
         opcoes = opcoes || {};
         injetarCss();
         if ($livro && $livro[0] && !palcoEEscala($livro)) preparar($livro);
+        corrigirCoordenadas($livro);
         var ultimaEscala = null;
         var timer = null;
         var destruido = false;
@@ -284,7 +285,17 @@
                 posicionarSetas(partes);
                 return; // barra de endereço/teclado: não pular o livro
             }
-            partes.escala.style.transform = 'scale(' + d.escala + ')';
+            /* zoom em vez de transform: scale(): com transform, as
+               coordenadas do mouse/toque chegam ao turn.js fora da
+               escala e o arrasto do canto não dobra a folha (seleciona
+               o texto). Com zoom o layout escala junto e o arrasto
+               funciona igual ao exemplo do turn.js. */
+            if ('zoom' in partes.escala.style) {
+                partes.escala.style.zoom = d.escala;
+                partes.escala.style.transform = '';
+            } else {
+                partes.escala.style.transform = 'scale(' + d.escala + ')';
+            }
             partes.palco.style.width = d.larguraVisual + 'px';
             partes.palco.style.height = d.alturaVisual + 'px';
             ajustarPalcoNaTela(partes, d);
@@ -331,6 +342,94 @@
                 }
             }
         };
+    }
+
+
+    /**
+     * Corrige as coordenadas do mouse/toque para a escala do livro.
+     * O turn.js calcula o canto arrastado a partir da posição do
+     * ponteiro em relação ao livro (960x600 internos); com o livro
+     * ampliado/reduzido na tela, a posição visual cai fora dessa
+     * conta e o arrasto não dobra a folha. Aqui o evento original é
+     * substituído por um equivalente com a posição convertida para
+     * a escala interna, igual ao exemplo do turn.js em tamanho real.
+     */
+    function corrigirCoordenadas($livro) {
+        if (typeof document === 'undefined' || !$livro || !$livro[0]) return;
+        var livro = $livro[0];
+        if (livro.__fbCoordenadas) return;
+        livro.__fbCoordenadas = true;
+        var arrastando = false;
+
+        function escalaAtual() {
+            var partes = palcoEEscala($livro);
+            if (!partes) return 1;
+            var largura = partes.escala.getBoundingClientRect().width;
+            return largura > 0 ? largura / LARGURA_LIVRO : 1;
+        }
+        function dentroDoLivro(alvo) {
+            return alvo && alvo.closest && alvo.closest('.fb-escala');
+        }
+        function converter(clientX, clientY) {
+            var partes = palcoEEscala($livro);
+            var rect = partes.escala.getBoundingClientRect();
+            var escala = escalaAtual();
+            return {
+                clientX: rect.left + (clientX - rect.left) / escala,
+                clientY: rect.top + (clientY - rect.top) / escala
+            };
+        }
+        function tratarMouse(e) {
+            if (e.__fbCorrigido) return;
+            var dentro = dentroDoLivro(e.target);
+            if (!dentro && !arrastando) return;
+            if (Math.abs(escalaAtual() - 1) < 0.001) return;
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.type === 'mousedown') arrastando = true;
+            if (e.type === 'mouseup') arrastando = false;
+            var p = converter(e.clientX, e.clientY);
+            var novo = new MouseEvent(e.type, {
+                bubbles: true, cancelable: true, view: window,
+                clientX: p.clientX, clientY: p.clientY,
+                button: e.button, buttons: e.buttons
+            });
+            novo.__fbCorrigido = true;
+            (dentro ? e.target : livro).dispatchEvent(novo);
+        }
+        function tratarToque(e) {
+            if (e.__fbCorrigido) return;
+            var dentro = dentroDoLivro(e.target);
+            if (!dentro && !arrastando) return;
+            if (Math.abs(escalaAtual() - 1) < 0.001) return;
+            if (typeof Touch === 'undefined' || typeof TouchEvent === 'undefined') return;
+            e.stopPropagation();
+            if (e.type === 'touchstart') arrastando = true;
+            if (e.type === 'touchend' || e.type === 'touchcancel') arrastando = false;
+            function converterToque(t) {
+                var p = converter(t.clientX, t.clientY);
+                return new Touch({
+                    identifier: t.identifier, target: t.target,
+                    clientX: p.clientX, clientY: p.clientY,
+                    pageX: p.clientX + window.scrollX,
+                    pageY: p.clientY + window.scrollY
+                });
+            }
+            var novo = new TouchEvent(e.type, {
+                bubbles: true, cancelable: true, view: window,
+                touches: Array.prototype.map.call(e.touches, converterToque),
+                targetTouches: Array.prototype.map.call(e.targetTouches, converterToque),
+                changedTouches: Array.prototype.map.call(e.changedTouches, converterToque)
+            });
+            novo.__fbCorrigido = true;
+            (dentro ? e.target : livro).dispatchEvent(novo);
+        }
+        ['mousedown', 'mousemove', 'mouseup'].forEach(function (tipo) {
+            document.addEventListener(tipo, tratarMouse, true);
+        });
+        ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (tipo) {
+            document.addEventListener(tipo, tratarToque, { capture: true, passive: false });
+        });
     }
 
     var api = {
