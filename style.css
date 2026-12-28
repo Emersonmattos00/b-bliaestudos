@@ -1896,14 +1896,18 @@ footer {
 .ie8 .ej-book .even,
 .ie9 .ej-book .even{
     background-image: url('assets/pics/gradient-page-left.jpg');
-    background-position: right top;
+    /* !important: a regra antiga .own-size jogava o fundo para
+       -1920px e esticava o tamanho, escondendo a faixa */
+    background-position: right top !important;
+    background-size: auto !important;
     background-repeat: repeat-y;
 }
 
 .ie8 .ej-book .odd,
 .ie9 .ej-book .odd{
     background-image: url('assets/pics/gradient-page-right.jpg');
-    background-position: left top;
+    background-position: left top !important;
+    background-size: auto !important;
     background-repeat: repeat-y;
 }
 
@@ -3408,13 +3412,17 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 .ej-book .even:not(.hard) {
     background-image: url('assets/pics/gradient-page-left.jpg');
-    background-position: right top;
+    /* !important: a regra antiga .own-size jogava o fundo para
+       -1920px e esticava o tamanho, escondendo a faixa */
+    background-position: right top !important;
+    background-size: auto !important;
     background-repeat: repeat-y;
 }
 
 .ej-book .odd:not(.hard) {
     background-image: url('assets/pics/gradient-page-right.jpg');
-    background-position: left top;
+    background-position: left top !important;
+    background-size: auto !important;
     background-repeat: repeat-y;
 }
 
