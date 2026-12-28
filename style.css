@@ -2559,11 +2559,10 @@ main, .main-content, .page-content, .container {
                 height: auto;
                 min-height: 500px;
             }
-            .hard, .own-size {
-                width: 100%;
-                height: auto;
-                min-height: 500px;
-            }
+            /* .hard/.own-size NÃO mudam de tamanho no mobile: as páginas
+               são desenhadas para 460x582 dentro do livro 960x600 e o
+               conjunto é reduzido por escala (biblia-turn.js v2).
+               width:100%/height:auto aqui fazia o texto vazar e sumir. */
             .navigation-controls {
                 width: 100%;
                 flex-wrap: wrap;
