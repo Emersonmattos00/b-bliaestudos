@@ -18,7 +18,7 @@
     <meta property="og:image" content="https://bibliaestudo.vercel.app/assets/capa/biblia-sagrada.webp">
     <meta property="og:locale" content="pt_BR">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=22">
+    <link rel="stylesheet" href="style.css?v=23">
     <link rel="stylesheet" href="jquery-ui.css">
 
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190208592008203"
@@ -1127,7 +1127,7 @@
             const front = $('.ej-book .front-side .depth');
             if (front.length) {
                 let w = 16 * Math.min(1, page * 2 / pages);
-                if (page > 3) front.css({ width: w + 'px', left: '4px' });
+                if (page > 3) front.css({ width: w + 'px', left: (20 - w) + 'px' });
                 else front.css({ width: '0px', left: '0px' });
             }
             

@@ -3148,7 +3148,11 @@ main, .main-content, .page-content, .container {
 
         .ej-book .front-side .depth {
             left: 4px;
-            background-position: 0 0;
+            /* Crescimento da direita para a esquerda, colado na
+               pagina: a metade esquerda da imagem termina sempre
+               na borda da folha, e o depth alarga para a borda
+               da capa conforme o livro avanca. */
+            background-position: calc(100% - 16px) 0;
         }
 
         .ej-book .back-side .depth {

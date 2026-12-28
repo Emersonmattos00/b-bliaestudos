@@ -7,7 +7,7 @@
 //   3. Network-first para navegação (HTML), com fallback ao cache
 // ============================================================
 
-const CACHE_VERSION = 'biblia-estudo-v22';
+const CACHE_VERSION = 'biblia-estudo-v23';
 const SHELL_CACHE = CACHE_VERSION + '-shell';
 const DATA_CACHE = CACHE_VERSION + '-dados';
 
