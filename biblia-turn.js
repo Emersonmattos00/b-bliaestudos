@@ -24,6 +24,11 @@
  * miniatura): a leitura melhora virando o aparelho ou com zoom de pinça
  * do navegador (touch-action libera pinch-zoom).
  *
+ * As setas laterais são ancoradas nas bordas VISUAIS do livro (palco já
+ * escalado), não no contêiner da página: antes, quando o livro visual
+ * passava da largura do contêiner, a seta direita (right negativo em
+ * relação ao contêiner) caía dentro da página, sobre o texto.
+ *
  * Uso nas páginas (inalterado em relação à v1):
  *   <script src="turn.min.js"></script>
  *   <script src="biblia-turn.js"></script>
@@ -112,6 +117,9 @@
             '.fb-palco{position:relative;margin-left:auto;margin-right:auto;overflow:visible}',
             '.fb-escala{width:960px;height:600px;transform-origin:top left}',
             '.ej-book{touch-action:pan-y pinch-zoom}',
+            /* Sombra para a seta continuar visível se precisar ficar
+               sobre a borda da página (tela sem espaço fora do livro) */
+            '.scroll-btn{filter:drop-shadow(0 1px 3px rgba(0,0,0,.75))}',
             '@media (max-width:850px){.scroll-btn{width:44px!important;height:44px!important}',
             '.scroll-left{left:2px!important}.scroll-right{right:2px!important}}',
             '@media (prefers-reduced-motion:reduce){.ej-book .shadow{transition:none}}'
@@ -150,6 +158,109 @@
     }
 
     /**
+     * Ancora as setas laterais nas bordas visuais do livro escalado.
+     * O CSS antigo posicionava as setas em relação ao contêiner da
+     * página (left/right negativos): quando o livro visual ficava mais
+     * largo que o contêiner, ele transbordava para a direita e a seta
+     * direita caía dentro da página, sobre o texto. Aqui a posição é
+     * calculada a partir do retângulo real do palco, então as duas
+     * setas ficam fora do livro, simétricas, em qualquer escala.
+     * Se não houver espaço fora do livro (celular em pé), a seta fica
+     * encostada na borda da tela, sobre a margem da página.
+     */
+    function posicionarSetas(partes) {
+        if (typeof document === 'undefined' || !partes || !partes.palco) return;
+        var palco = partes.palco;
+        var wrapper = palco.closest ? palco.closest('.leitor-wrapper') : null;
+        if (!wrapper) return;
+        var livro = palco.getBoundingClientRect();
+        if (!livro || livro.width < 10) return;
+
+        var ESPACO = 14;        // distância entre a seta e a borda do livro
+        var MARGEM_TELA = 2;    // nunca colar/sair da tela
+        var larguraTela = global.innerWidth || livro.right;
+        if (document.documentElement && document.documentElement.clientWidth) {
+            larguraTela = Math.min(larguraTela,
+                document.documentElement.clientWidth);
+        }
+        var centroY = livro.top + livro.height / 2;
+
+        var alvos = [
+            { seletor: '.scroll-left', lado: 'esquerda' },
+            { seletor: '.scroll-right', lado: 'direita' }
+        ];
+        alvos.forEach(function (alvo) {
+            var btn = wrapper.querySelector(alvo.seletor);
+            if (!btn) return;
+            var larguraBtn = btn.offsetWidth || 44;
+            var x = alvo.lado === 'esquerda'
+                ? livro.left - ESPACO - larguraBtn
+                : livro.right + ESPACO;
+            x = limitar(x, MARGEM_TELA,
+                Math.max(MARGEM_TELA, larguraTela - larguraBtn - MARGEM_TELA));
+
+            /* Converte coordenadas da tela para o sistema do bloco
+               que contém o botão absoluto. Não usa btn.offsetParent:
+               na página 1 a seta esquerda está com display:none
+               (offsetParent null) e a posição gravada ficaria errada
+               quando ela aparecesse na página 2. O bloco contêiner é
+               o ancestral posicionado mais próximo do wrapper. */
+            var pai = null, ancestral = wrapper;
+            while (ancestral && ancestral !== document.body) {
+                var estilo = global.getComputedStyle
+                    ? global.getComputedStyle(ancestral) : null;
+                if (estilo && ((estilo.position && estilo.position !== 'static') ||
+                    (estilo.transform && estilo.transform !== 'none'))) {
+                    pai = ancestral;
+                    break;
+                }
+                ancestral = ancestral.parentElement;
+            }
+            var origemX = 0, origemY = 0;
+            if (pai) {
+                var paiRect = pai.getBoundingClientRect();
+                origemX = paiRect.left + (pai.clientLeft || 0);
+                origemY = paiRect.top + (pai.clientTop || 0);
+            }
+            btn.style.setProperty('left', Math.round(x - origemX) + 'px', 'important');
+            btn.style.setProperty('right', 'auto', 'important');
+            btn.style.setProperty('top', Math.round(centroY - origemY) + 'px', 'important');
+            btn.style.setProperty('z-index', '30', 'important');
+        });
+    }
+
+    /**
+     * Se o livro visual transbordar a tela (ex.: celular em pé, onde o
+     * contêiner tem recuo do menu lateral e o palco, mais largo que o
+     * espaço disponível, fica encostado à esquerda e vaza à direita),
+     * desloca o palco para caber inteiro na tela. Quando já cabe, não
+     * mexe: o margin auto continua centrando como antes.
+     */
+    function ajustarPalcoNaTela(partes, d) {
+        if (typeof document === 'undefined' || !partes || !partes.palco) return;
+        var palco = partes.palco;
+        palco.style.marginLeft = 'auto';
+        palco.style.marginRight = 'auto';
+        var larguraTela = global.innerWidth || d.larguraVisual;
+        if (document.documentElement && document.documentElement.clientWidth) {
+            larguraTela = Math.min(larguraTela,
+                document.documentElement.clientWidth);
+        }
+        var rect = palco.getBoundingClientRect();
+        if (rect.left >= 2 && rect.right <= larguraTela - 2) return;
+        var esquerdaDesejada = limitar(rect.left, 2,
+            Math.max(2, larguraTela - 2 - d.larguraVisual));
+        var margemAtual = 0;
+        if (global.getComputedStyle) {
+            margemAtual = parseFloat(
+                global.getComputedStyle(palco).marginLeft) || 0;
+        }
+        palco.style.marginLeft =
+            Math.round(margemAtual + esquerdaDesejada - rect.left) + 'px';
+        palco.style.marginRight = '0px';
+    }
+
+    /**
      * Vigia resize/rotação e ajusta SOMENTE a escala visual.
      * Não chama turn('size'/'display'/'page'): a página atual, a ordem
      * capa -> conteúdo -> contracapa e a paginação não são tocadas.
@@ -169,11 +280,15 @@
             var d = dimensoesAtuais(opcoes);
             if (!forcar && ultimaEscala !== null &&
                 Math.abs(d.escala - ultimaEscala) < 0.01) {
+                ajustarPalcoNaTela(partes, d); // layout pode ter mexido
+                posicionarSetas(partes);
                 return; // barra de endereço/teclado: não pular o livro
             }
             partes.escala.style.transform = 'scale(' + d.escala + ')';
             partes.palco.style.width = d.larguraVisual + 'px';
             partes.palco.style.height = d.alturaVisual + 'px';
+            ajustarPalcoNaTela(partes, d);
+            posicionarSetas(partes);
             if ($livro[0].setAttribute) {
                 $livro[0].setAttribute('data-escala', d.escala);
             }
@@ -191,6 +306,13 @@
         aplicar(true);
         global.addEventListener('resize', agendar);
         global.addEventListener('orientationchange', agendar);
+        global.addEventListener('load', agendar); // fontes/layout assentam
+        /* Reancora as setas depois que o layout assenta (fontes, barra
+           de rolagem, painéis): a primeira medição pode pegar a página
+           ainda se acomodando e deixar a seta alguns px fora do lugar. */
+        var timersExtra = [300, 1000].map(function (ms) {
+            return setTimeout(function () { aplicar(false); }, ms);
+        });
         if (global.visualViewport) {
             global.visualViewport.addEventListener('resize', agendar);
         }
@@ -200,8 +322,10 @@
             destruir: function () {
                 destruido = true;
                 clearTimeout(timer);
+                timersExtra.forEach(clearTimeout);
                 global.removeEventListener('resize', agendar);
                 global.removeEventListener('orientationchange', agendar);
+                global.removeEventListener('load', agendar);
                 if (global.visualViewport) {
                     global.visualViewport.removeEventListener('resize', agendar);
                 }
