@@ -3498,3 +3498,10 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     visibility: visible;
     transform: scale(1);
 }
+
+/* A faixa de profundidade e a sombra nao podem roubar o arrasto do
+   canto direito: o ponto de pegada tem que ser igual ao do esquerdo */
+.ej-book .depth,
+.ej-book .shadow {
+    pointer-events: none;
+}

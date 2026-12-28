@@ -104,7 +104,11 @@
             height: ALTURA_LIVRO,
             display: 'double',
             gradients: true,
-            elevation: 50
+            elevation: 50,
+            /* Pegada nos quatro cantos, como no exemplo do turn.js:
+               sem isso so os cantos de baixo pegavam, e o direito
+               parecia deslocado em relacao ao esquerdo. */
+            turnCorners: 'tl,tr,bl,br'
         };
     }
 
@@ -374,12 +378,13 @@
             var partes = palcoEEscala($livro);
             var rect = partes.escala.getBoundingClientRect();
             var escala = escalaAtual();
-            /* Limita ao interior do livro: no canto direito a conta
-               caia exatamente na borda (960) ou fora dela e o turn.js
-               nao pegava o arrasto no ponto exato, diferente do canto
-               esquerdo, que sempre cai dentro. */
+            /* Limita ao interior da pagina: os ultimos 20px da direita
+               sao a faixa de profundidade da capa (back-side) e ali o
+               turn.js nao pega o arrasto; na esquerda a faixa equivalente
+               pega. Mapear a faixa para dentro da pagina iguala o ponto
+               de pegada dos dois cantos. */
             return {
-                clientX: rect.left + limitar((clientX - rect.left) / escala, 2, LARGURA_LIVRO - 2),
+                clientX: rect.left + limitar((clientX - rect.left) / escala, 2, LARGURA_LIVRO - 22),
                 clientY: rect.top + limitar((clientY - rect.top) / escala, 2, ALTURA_LIVRO - 2)
             };
         }
