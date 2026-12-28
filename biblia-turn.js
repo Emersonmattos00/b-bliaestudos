@@ -42,7 +42,10 @@
 
     var LARGURA_LIVRO = 960;   // formato original do computador
     var ALTURA_LIVRO = 600;
-    var ESCALA_MAX = 1.15;     // telas muito grandes: no máximo 15% maior
+    var ESCALA_MAX = 1;        // nunca ampliar alem do original: ampliar
+                               // deslocava o ponto de pegada do canto
+                               // direito e quebrava a interacao instantanea
+                               // dos quatro cantos, como era no original
 
     function limitar(valor, min, max) {
         return Math.max(min, Math.min(max, valor));
@@ -401,7 +404,8 @@
             var novo = new MouseEvent(e.type, {
                 bubbles: true, cancelable: true, view: window,
                 clientX: p.clientX, clientY: p.clientY,
-                button: e.button, buttons: e.buttons
+                button: e.button, buttons: e.buttons,
+                relatedTarget: e.relatedTarget || null
             });
             novo.__fbCorrigido = true;
             (dentro ? e.target : livro).dispatchEvent(novo);
@@ -433,7 +437,10 @@
             novo.__fbCorrigido = true;
             (dentro ? e.target : livro).dispatchEvent(novo);
         }
-        ['mousedown', 'mousemove', 'mouseup'].forEach(function (tipo) {
+        /* mouseover/mouseout tambem: sao eles que ligam o hover dos
+           cantos no turn.js; sem converter, a interacao nao era
+           instantanea como no exemplo. */
+        ['mousedown', 'mousemove', 'mouseup', 'mouseover', 'mouseout'].forEach(function (tipo) {
             document.addEventListener(tipo, tratarMouse, true);
         });
         ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (tipo) {
