@@ -3456,11 +3456,3 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     border-radius: 14px;
 }
 
-/* Folhas acompanham o raio da capa nos cantos externos */
-.ej-book .own-size.even {
-    border-radius: 10px 0 0 10px;
-}
-
-.ej-book .own-size.odd {
-    border-radius: 0 10px 10px 0;
-}
