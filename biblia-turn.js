@@ -269,7 +269,7 @@
         opcoes = opcoes || {};
         injetarCss();
         if ($livro && $livro[0] && !palcoEEscala($livro)) preparar($livro);
-        corrigirCoordenadas($livro);
+        // corrigirCoordenadas($livro);
         var ultimaEscala = null;
         var timer = null;
         var destruido = false;
@@ -374,9 +374,13 @@
             var partes = palcoEEscala($livro);
             var rect = partes.escala.getBoundingClientRect();
             var escala = escalaAtual();
+            /* Limita ao interior do livro: no canto direito a conta
+               caia exatamente na borda (960) ou fora dela e o turn.js
+               nao pegava o arrasto no ponto exato, diferente do canto
+               esquerdo, que sempre cai dentro. */
             return {
-                clientX: rect.left + (clientX - rect.left) / escala,
-                clientY: rect.top + (clientY - rect.top) / escala
+                clientX: rect.left + limitar((clientX - rect.left) / escala, 2, LARGURA_LIVRO - 2),
+                clientY: rect.top + limitar((clientY - rect.top) / escala, 2, ALTURA_LIVRO - 2)
             };
         }
         function tratarMouse(e) {
