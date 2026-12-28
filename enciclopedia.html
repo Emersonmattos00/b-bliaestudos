@@ -696,11 +696,10 @@
             .replace(/'/g, '&#39;');
     }
 
-    // ======================== FUNÇÃO PARA DIVIDIR VERBETES EM PÁGINAS ========================
-    function criarPaginasDinamicas(termo, definicao, referencias, alturaMaxPagina) {
-        const paginas = [];
-        if (!definicao && !referencias) return paginas;
-        
+    // Medidor de altura compartilhado (um so para todos os verbetes).
+    let _medidorCompartilhado = null;
+    function obterMedidor() {
+        if (_medidorCompartilhado) return _medidorCompartilhado;
         const medidor = document.createElement('div');
         medidor.style.cssText = `
             width: 540px;
@@ -717,6 +716,18 @@
             left: 0;
         `;
         document.body.appendChild(medidor);
+        _medidorCompartilhado = medidor;
+        return medidor;
+    }
+
+    // ======================== FUNÇÃO PARA DIVIDIR VERBETES EM PÁGINAS ========================
+    function criarPaginasDinamicas(termo, definicao, referencias, alturaMaxPagina) {
+        const paginas = [];
+        if (!definicao && !referencias) return paginas;
+        
+        // Medidor compartilhado: criado uma unica vez (antes era criado e
+        // removido a cada verbete). Correcao de desempenho 28/12/2026.
+        const medidor = obterMedidor();
         
         const referenciasHtml = referencias ? `<div class="verbete-referencias"><i class="fas fa-book"></i> ${referencias}</div>` : '';
         
@@ -745,91 +756,95 @@
                 </div>
             </div>`;
             paginas.push(paginaUnica);
-            document.body.removeChild(medidor);
             return paginas;
         }
         
         let paginaNum = 1;
         let indicePalavra = 0;
-        
-        while (indicePalavra < palavras.length) {
-            let testeConteudo = "";
-            
-            while (indicePalavra < palavras.length) {
-                const proximaPalavra = palavras[indicePalavra];
-                const novoTeste = testeConteudo ? `${testeConteudo} ${proximaPalavra}` : proximaPalavra;
-                
-                let htmlTeste;
-                if (paginaNum === 1) {
-                    htmlTeste = `${cabecalhoCompleto}<div class="verbete-definicao">${novoTeste}</div>${referenciasHtml}</div>`;
-                } else {
-                    htmlTeste = `<div class="verbete-item" data-termo="${termo}">
-                        <div class="continuacao-label"><i class="fas fa-arrow-right"></i> Continuação: ${termo}</div>
-                        <div class="verbete-definicao">${novoTeste}</div>
-                        ${paginaNum === 2 && referencias ? referenciasHtml : ''}
-                    </div>`;
-                }
-                
-                medidor.innerHTML = htmlTeste;
-                
-                if (medidor.scrollHeight > alturaMaxPagina && testeConteudo.length > 0) {
-                    break;
-                }
-                
-                testeConteudo = novoTeste;
-                indicePalavra++;
+
+        // Monta o HTML de teste da pagina atual com um trecho da definicao.
+        function htmlTeste(trecho) {
+            if (paginaNum === 1) {
+                return `${cabecalhoCompleto}<div class="verbete-definicao">${trecho}</div>${referenciasHtml}</div>`;
             }
-            
-            if (testeConteudo) {
-                let paginaHtml;
-                
-                if (paginaNum === 1) {
-                    paginaHtml = `<div class="own-size" data-termo="${termo}" data-pagina-inicial="true">
-                        <div class="page-content">
-                            <div class="cabecalho-pagina">
-                                <span class="referencia">${termo}</span>
-                            </div>
-                            <div class="conteudo-uma-coluna">
-                                <div class="coluna-unica">
-                                    ${cabecalhoCompleto}
-                                    <div class="verbete-definicao">${testeConteudo}</div>
-                                    ${referenciasHtml}
-                                </div>
-                            </div>
-                            <div class="footnote">Enciclopédia Bíblica</div>
-                            <div class="page-number">0</div>
-                        </div>
-                    </div>`;
-                } else {
-                    paginaHtml = `<div class="own-size" data-termo="${termo}" data-continuacao="true">
-                        <div class="page-content">
-                            <div class="cabecalho-pagina">
-                                <span class="referencia">${termo} (continuação ${paginaNum - 1})</span>
-                            </div>
-                            <div class="conteudo-uma-coluna">
-                                <div class="coluna-unica">
-                                    <div class="verbete-item" data-termo="${termo}">
-                                        <div class="continuacao-label"><i class="fas fa-arrow-right"></i> Continuação: ${termo} (parte ${paginaNum - 1})</div>
-                                        <div class="verbete-definicao">${testeConteudo}</div>
-                                        ${paginaNum === 2 && referencias ? referenciasHtml : ''}
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="footnote">Enciclopédia Bíblica - Continuação</div>
-                            <div class="page-number">0</div>
-                        </div>
-                    </div>`;
-                }
-                
-                paginas.push(paginaHtml);
-                paginaNum++;
-            } else {
-                break;
-            }
+            return `<div class="verbete-item" data-termo="${termo}">
+                <div class="continuacao-label"><i class="fas fa-arrow-right"></i> Continuação: ${termo}</div>
+                <div class="verbete-definicao">${trecho}</div>
+                ${paginaNum === 2 && referencias ? referenciasHtml : ''}
+            </div>`;
         }
-        
-        document.body.removeChild(medidor);
-        
+        function cabeNaPagina(inicioPalavra, fimPalavra) {
+            medidor.innerHTML = htmlTeste(palavras.slice(inicioPalavra, fimPalavra).join(' '));
+            return medidor.scrollHeight <= alturaMaxPagina;
+        }
+
+        while (indicePalavra < palavras.length) {
+            // DESEMPENHO (28/12/2026): antes cada palavra era testada uma a
+            // uma com innerHTML + scrollHeight (layout forcado a cada
+            // palavra: ~14 mil medicoes por volume, delay de segundos).
+            // Busca binaria acha o maior trecho que cabe na pagina com
+            // ~9 medicoes, mantendo a mesma paginacao.
+            let baixo = indicePalavra + 1;          // pelo menos 1 palavra
+            let alto = palavras.length;             // limite superior
+            let melhor = indicePalavra + 1;
+            while (baixo <= alto) {
+                const meio = (baixo + alto) >> 1;
+                if (cabeNaPagina(indicePalavra, meio)) {
+                    melhor = meio;
+                    baixo = meio + 1;
+                } else {
+                    alto = meio - 1;
+                }
+            }
+            // Ajuste fino (HTML pode nao ser perfeitamente monotonico):
+            while (melhor < palavras.length && cabeNaPagina(indicePalavra, melhor + 1)) melhor++;
+            while (melhor > indicePalavra + 1 && !cabeNaPagina(indicePalavra, melhor)) melhor--;
+
+            const testeConteudo = palavras.slice(indicePalavra, melhor).join(' ');
+            indicePalavra = melhor;
+
+            let paginaHtml;
+            if (paginaNum === 1) {
+                paginaHtml = `<div class="own-size" data-termo="${termo}" data-pagina-inicial="true">
+                    <div class="page-content">
+                        <div class="cabecalho-pagina">
+                            <span class="referencia">${termo}</span>
+                        </div>
+                        <div class="conteudo-uma-coluna">
+                            <div class="coluna-unica">
+                                ${cabecalhoCompleto}
+                                <div class="verbete-definicao">${testeConteudo}</div>
+                                ${referenciasHtml}
+                            </div>
+                        </div>
+                        <div class="footnote">Enciclopédia Bíblica</div>
+                        <div class="page-number">0</div>
+                    </div>
+                </div>`;
+            } else {
+                paginaHtml = `<div class="own-size" data-termo="${termo}" data-continuacao="true">
+                    <div class="page-content">
+                        <div class="cabecalho-pagina">
+                            <span class="referencia">${termo} (continuação ${paginaNum - 1})</span>
+                        </div>
+                        <div class="conteudo-uma-coluna">
+                            <div class="coluna-unica">
+                                <div class="verbete-item" data-termo="${termo}">
+                                    <div class="continuacao-label"><i class="fas fa-arrow-right"></i> Continuação: ${termo} (parte ${paginaNum - 1})</div>
+                                    <div class="verbete-definicao">${testeConteudo}</div>
+                                    ${paginaNum === 2 && referencias ? referenciasHtml : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="footnote">Enciclopédia Bíblica - Continuação</div>
+                        <div class="page-number">0</div>
+                    </div>
+                </div>`;
+            }
+            paginas.push(paginaHtml);
+            paginaNum++;
+        }
+
         if (paginas.length === 0 && textoDefinicao.length > 0) {
             const paginaUnica = `<div class="own-size" data-termo="${termo}" data-pagina-inicial="true">
                 <div class="page-content">
@@ -1121,6 +1136,7 @@
     let dadosAtuais = null;
     let termoParaPagina = {};
     let carregandoLetra = false;
+    const cacheVolumes = new Map(); // volumes ja paginados (desempenho)
 
     // Função para atualizar a visibilidade dos botões de navegação entre volumes
     function atualizarBotoesNavegacaoVolume(volumeId) {
@@ -1179,14 +1195,26 @@
         atualizarBotoesNavegacaoVolume(letraId);
         
         try {
-            const letraData = await carregarLetraExterna(letraId);
-            dadosAtuais = letraData.dados;
-            const nome = letraData.nome || `Enciclopédia Bíblica - ${letraId.replace('volume-', 'Volume ')}`;
+            // Cache: volume ja aberto nao baixa nem repagina de novo.
+            let cache = cacheVolumes.get(letraId);
+            if (!cache) {
+                const letraData = await carregarLetraExterna(letraId);
+                const nomeCache = letraData.nome || `Enciclopédia Bíblica - ${letraId.replace('volume-', 'Volume ')}`;
+                const builder = new PageBuilder(nomeCache, letraData.dados);
+                cache = {
+                    nome: nomeCache,
+                    dados: letraData.dados,
+                    paginasHtml: builder.gerarTodasPaginas(),
+                    termoParaPagina: builder.getMapaTermoPagina()
+                };
+                cacheVolumes.set(letraId, cache);
+            }
+            dadosAtuais = cache.dados;
+            const nome = cache.nome;
             $('#livro-nome').text(nome);
             $('#selector-livro').val(letraId);
-            const builder = new PageBuilder(nome, dadosAtuais);
-            const paginasHtml = builder.gerarTodasPaginas();
-            termoParaPagina = builder.getMapaTermoPagina();
+            const paginasHtml = cache.paginasHtml;
+            termoParaPagina = cache.termoParaPagina;
             if (!flipbookManager) {
                 flipbookManager = new FlipbookManager('.ej-book', CONFIG.LARGURA, CONFIG.ALTURA);
             }
