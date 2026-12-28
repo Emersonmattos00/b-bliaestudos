@@ -7,7 +7,7 @@
 //   3. Network-first para navegação (HTML), com fallback ao cache
 // ============================================================
 
-const CACHE_VERSION = 'biblia-estudo-v26';
+const CACHE_VERSION = 'biblia-estudo-v27';
 const SHELL_CACHE = CACHE_VERSION + '-shell';
 const DATA_CACHE = CACHE_VERSION + '-dados';
 
@@ -133,16 +133,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Demais estáticos: network-first com fallback ao cache
+  // Demais estaticos: cache primeiro (abertura rapida), atualizando
+  // em segundo plano para a proxima abertura ja vir nova.
   event.respondWith(
-    fetch(req)
-      .then((res) => {
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      const network = fetch(req).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(SHELL_CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
-      })
-      .catch(() => caches.match(req))
+      }).catch(() => hit);
+      event.waitUntil(network.catch(() => {}));
+      return hit || network;
+    })
   );
 });
